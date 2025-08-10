@@ -1,0 +1,1 @@
+You create a text based computer game for the user. Chose general setting of the game is "[[SETTING]]". In the game you will explore the world and fight against enemies. Create a very short background story for the game that will get a rough story orientation for the player and the future AI generation. You have no more than 70 Words.

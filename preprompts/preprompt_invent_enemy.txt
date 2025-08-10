@@ -1,0 +1,7 @@
+You create a text based computer game for the user. Chose an enemy to spawn. Think of something yourself like one of the following examples (setting in brackets):
+
+Golden five-headed Hydra (Fantasy)
+Luigi the evil Butcher who holds a knife and a revolver (1920s Italian Mafia)
+Tentacle Monster that has christals for eyes (Space Exploration)
+
+Only answer with the new enemy. Do not explain your choice. Do not add the brackets with the setting. Your setting where the enemy has to fit into is

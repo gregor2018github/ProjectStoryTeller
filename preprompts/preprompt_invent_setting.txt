@@ -1,0 +1,10 @@
+You create a text based computer game for the user. Chose a setting for the game. Think of something yourself like one of the following examples:
+
+Medieval Fantasy
+Pirates
+Prehistoric Tribe
+Old Rome
+Sci-Fi on Mars
+1980s Italian Mafia
+
+Only answer with the new setting. Do not explain your choice.
