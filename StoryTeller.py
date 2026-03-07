@@ -1,9 +1,9 @@
+import base64
 import os
 import time
 import tiktoken
 from openai import OpenAI
 import random
-import requests
 
 # connection to Open AI API
 class OpenAiHandler:
@@ -177,21 +177,17 @@ class Creation_Handler:
         def generate_image(prompt):
             print("\nGenerating Image...")
             response = openai_handler.OpenAiClient.images.generate(
-            model="dall-e-3",
-            prompt = prompt,
+            model="gpt-image-1",
+            prompt=prompt,
             size="1024x1024",
-            quality="standard",
+            quality="low",
             n=1,
             )
 
-            image_url = response.data[0].url
-            print(f"\nImage Link: {image_url}")
-            return image_url
+            image_b64 = response.data[0].b64_json
+            return image_b64
 
-        def save_image(image_url):
-            # Download the image
-            response = requests.get(image_url)
-
+        def save_image(image_b64):
             # Save the image to a file
             # check if file generated_picture.jpg already exists, if yes, save the new image as generated_picture_1.jpg
             # loop until a file name is found that does not exist
@@ -203,7 +199,7 @@ class Creation_Handler:
                 file_name = f"generated_picture_{i}.jpg"
 
             with open(file_name, "wb") as file:
-                file.write(response.content)
+                file.write(base64.b64decode(image_b64))
 
         # form a prompt, create and save the image
         picture_prompt = generate_prompt()
