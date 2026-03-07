@@ -24,19 +24,19 @@
 
 ## High Priority
 
-- [ ] **Identify which model strings are hardcoded in source** — the project was started ~2024, likely uses `gpt-3.5-turbo` and/or `dall-e-2`. Find all occurrences and update.
-- [ ] **Replace chat model**: swap any `gpt-3.5-turbo` / `gpt-4` references with `gpt-4o-mini` (same cost tier, better output)
-- [ ] **Replace image model**: swap `dall-e-2`/`dall-e-3` with `gpt-image-1` — both DALL-E models are deprecated (EOL May 12 2026). Use `low` quality for cheapest option (~$0.011/image), `medium` for balanced (~$0.042/image)
-- [ ] **Write the main game loop** — `test_lab.py` is just a throwaway utility. The actual game entry point doesn't exist yet. Build it using the preprompts in `preprompts/`.
+- [x] **Identify which model strings are hardcoded in source**
+- [x] **Replace chat model**: swapped to `gpt-4o-mini`
+- [x] **Replace image model**: swapped to `gpt-image-1` (low quality, ~$0.011/image)
+- [x] **Write the main game loop** — full DnD-style action adventure implemented across Phases 1–4
 
 ## Medium Priority
 
-- [ ] **Wire up preprompts to API calls** — `preprompt_invent_enemy.txt` ends mid-sentence (the `[[SETTING]]` value needs to be appended at runtime, not substituted inline). Decide on a consistent placeholder strategy.
-- [ ] **Add a `.env` file / document API key setup** — `OPENAI_API_KEY` is currently expected as an environment variable. Add a `.env.example` so this is clear to future contributors.
-- [ ] **Create `requirements.txt`** — no dependency file exists. Run `pip freeze > requirements.txt` (filtered to project deps, not the full venv dump).
+- [x] **Wire up preprompts to API calls** — all preprompts wired; `[[SETTING]]` placeholder used consistently
+- [x] **Add a `.env` file / document API key setup** — `.env.example` added
+- [x] **Create `requirements.txt`** — added (`openai>=1.99.6`, `tiktoken>=0.11.0`)
 
 ## Low Priority
 
-- [ ] **Decide on image resolution** — `gpt-image-1` supports `1024x1024`, `1024x1536`, `1536x1024`, `auto`. Pick a standard for the game.
-- [ ] **Clean up `test_lab.py`** — either integrate the `save_image()` utility into the main codebase or delete the file once real code exists.
-- [ ] **Add `.gitignore`** — generated images (`generated_picture*.jpg`) and the `story_envi/` venv are not ignored at the repo root level.
+- [x] **Decide on image resolution** — `1024x1024` with `quality=low` (~$0.011/image)
+- [x] **Clean up `test_lab.py`** — deleted; functionality fully absorbed into `StoryTeller.py`
+- [x] **Add `.gitignore`** — covers venv, images/, logs/, __pycache__, .env
