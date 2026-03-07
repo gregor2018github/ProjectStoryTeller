@@ -61,10 +61,10 @@ def character_creation() -> Player:
     cfg = CLASS_CONFIGS[class_name]
     stats = _roll_and_display_stats()
 
-    # HP: roll hit die + CON modifier (minimum 1)
+    # HP at level 1: take the full hit die value (DnD 5e rule — no randomness at start).
+    # Minimum is half the hit die so a terrible CON roll can't make you unplayable.
     con_mod = stat_modifier(stats["CON"])
-    hp_roll = roll(1, cfg["hit_die"])
-    max_hp = max(1, hp_roll + con_mod)
+    max_hp = max(cfg["hit_die"] // 2, cfg["hit_die"] + con_mod)
 
     # AC: 10 + DEX modifier (unarmored)
     ac = 10 + stat_modifier(stats["DEX"])

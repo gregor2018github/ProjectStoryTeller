@@ -1,3 +1,5 @@
+import os
+import time
 from models import Player, Enemy, Room
 
 
@@ -13,6 +15,7 @@ class Narrator:
         self.setting = setting
         base = prompt_handler.get_preprompt("preprompt_narrator.txt")
         self.system_prompt = base.replace("[[SETTING]]", setting)
+        self._log: list[str] = []           # accumulates every narrated line
 
     def _narrate(self, fact_block: str, max_tokens: int = 120, temperature: float = 0.85) -> str:
         messages = [
@@ -23,6 +26,7 @@ class Narrator:
             messages, max_tokens=max_tokens, temperature=temperature
         )
         print(f"\n{text}\n")
+        self._log.append(text)
         return text
 
     # ------------------------------------------------------------------
@@ -134,6 +138,16 @@ class Narrator:
             f"Task: Write a short triumphant level-up moment in 1-2 sentences."
         )
         self._narrate(fact, max_tokens=70)
+
+    def save_log(self, logs_dir: str) -> None:
+        """Write every narrated line to a timestamped file in logs_dir."""
+        os.makedirs(logs_dir, exist_ok=True)
+        current_time = time.strftime("%d.%m.%Y-%Hh%Mm%Ss")
+        path = os.path.join(logs_dir, f"game_narrative_{current_time}.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"Setting: {self.setting}\n\n")
+            f.write("\n\n---\n\n".join(self._log))
+        print(f"\n  Game narrative saved to {path}")
 
     def narrate_boss_defeated(self, enemy: Enemy, main_story: str, player: Player):
         fact = (

@@ -2,8 +2,10 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 
-# XP required to reach each level (index = level)
-XP_THRESHOLDS = [0, 0, 100, 300, 600, 1000, 1500, 2100, 2800]
+# XP required to reach each level (index = level).
+# Tuned so a full run of 9 rooms (zone 1: 3+boss, zone 2: 3+boss, zone 3: boss)
+# brings the player to roughly level 5-6 by the final boss.
+XP_THRESHOLDS = [0, 0, 200, 500, 900, 1400, 2000, 2700, 3500]
 
 
 @dataclass

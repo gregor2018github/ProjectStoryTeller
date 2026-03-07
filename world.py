@@ -1,4 +1,4 @@
-from models import Enemy, Room, Player
+from models import Enemy, Room, Player, Item
 from dice import roll
 
 
@@ -14,6 +14,50 @@ def _effective_level(player_level: int, zone: int) -> int:
     """
     return player_level + (zone - 1)
 
+
+# ------------------------------------------------------------------
+# Loot
+# ------------------------------------------------------------------
+
+def _make_health_potion(tier: int) -> Item:
+    """tier 1 = small (10 HP), tier 2 = greater (20 HP)."""
+    if tier == 1:
+        return Item("Health Potion",         "Restores 10 HP", "consumable", "hp", 10, uses=1)
+    return     Item("Greater Health Potion", "Restores 20 HP", "consumable", "hp", 20, uses=1)
+
+def _make_shield() -> Item:
+    return Item("Sturdy Shield", "+2 AC",       "armor",  "ac",           2)
+
+def _make_blade() -> Item:
+    return Item("Sharp Blade",   "+1 to attack", "weapon", "attack_bonus", 1)
+
+
+def build_loot_table(effective_level: int, is_boss: bool) -> list:
+    """
+    Returns a list of (Item, drop_chance_percent) tuples.
+    Drop chance is rolled per item independently after combat.
+    Bosses always drop at least one item (100% slot).
+    """
+    if is_boss:
+        table = [(_make_health_potion(2), 100)]       # guaranteed greater potion
+        table.append((_make_blade(),              50)) # 50% sharp blade
+    elif effective_level >= 2:
+        table = [
+            (_make_health_potion(1), 35),
+            (_make_health_potion(2), 25),
+            (_make_shield(),         15),
+        ]
+    else:
+        table = [
+            (_make_health_potion(1), 40),
+            (_make_shield(),         10),
+        ]
+    return table
+
+
+# ------------------------------------------------------------------
+# Enemy stat blocks
+# ------------------------------------------------------------------
 
 def build_enemy_stat_block(name: str, effective_level: int, is_boss: bool = False) -> Enemy:
     """
@@ -37,7 +81,7 @@ def build_enemy_stat_block(name: str, effective_level: int, is_boss: bool = Fals
 
     return Enemy(
         name=name,
-        description="",         # filled in by narrator in Phase 3
+        description="",
         level=effective_level,
         max_hp=max_hp,
         current_hp=max_hp,
@@ -46,6 +90,7 @@ def build_enemy_stat_block(name: str, effective_level: int, is_boss: bool = Fals
         damage_dice=damage_dice,
         damage_bonus=damage_bonus,
         xp_reward=xp_reward,
+        loot_table=build_loot_table(effective_level, is_boss),
         is_boss=is_boss,
     )
 

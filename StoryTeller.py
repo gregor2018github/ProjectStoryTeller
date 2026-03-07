@@ -157,17 +157,28 @@ class Creation_Handler:
             return response.data[0].b64_json
 
         def save_image(image_b64):
-            file_name = "generated_picture.jpg"
+            images_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "images")
+            os.makedirs(images_dir, exist_ok=True)
+            safe_name = "".join(c if c.isalnum() else "_" for c in motive[:40]).strip("_").lower()
+            file_name = os.path.join(images_dir, f"{safe_name}.jpg")
             if os.path.exists(file_name):
                 i = 1
-                while os.path.exists(f"generated_picture_{i}.jpg"):
+                while os.path.exists(os.path.join(images_dir, f"{safe_name}_{i}.jpg")):
                     i += 1
-                file_name = f"generated_picture_{i}.jpg"
+                file_name = os.path.join(images_dir, f"{safe_name}_{i}.jpg")
             with open(file_name, "wb") as file:
                 file.write(base64.b64decode(image_b64))
+            print(f"  Image saved: {file_name}")
 
-        #image_b64 = generate_image(picture_prompt)
-        #save_image(image_b64)
+        image_b64 = generate_image(picture_prompt)
+        save_image(image_b64)
+
+
+def _save_logs(prompt_handler, narrator):
+    """Save both the world-creation chat history and the full game narrative."""
+    logs_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+    prompt_handler.save_chat_history()
+    narrator.save_log(logs_dir)
 
 
 def main():
@@ -223,7 +234,7 @@ def main():
                     print("\n" + "=" * 50)
                     print("  GAME OVER")
                     print("=" * 50)
-                    prompt_handler.save_chat_history()
+                    _save_logs(prompt_handler, narrator)
                     return
 
                 if outcome == "fled":
@@ -235,7 +246,7 @@ def main():
                     print("\n" + "=" * 50)
                     print("  YOU WIN!")
                     print("=" * 50)
-                    prompt_handler.save_chat_history()
+                    _save_logs(prompt_handler, narrator)
                     return
 
             input("\nPress Enter to move on...")
@@ -244,7 +255,7 @@ def main():
     print("\n" + "=" * 50)
     print("  YOU WIN!")
     print("=" * 50)
-    prompt_handler.save_chat_history()
+    _save_logs(prompt_handler, narrator)
 
 
 if __name__ == "__main__":

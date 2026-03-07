@@ -1,6 +1,7 @@
 from models import Player, Enemy, XP_THRESHOLDS
 from dice import roll_d20, roll, parse_damage_dice, parse_damage_dice_doubled, is_critical_hit, is_fumble
 from character import CLASS_CONFIGS
+import random
 
 
 # ------------------------------------------------------------------
@@ -67,6 +68,37 @@ def _check_level_up(player: Player) -> bool:
     if player.level >= len(XP_THRESHOLDS) - 1:
         return False
     return player.xp >= XP_THRESHOLDS[player.level + 1]
+
+
+def _apply_permanent_item(player: Player, item) -> None:
+    """Immediately apply a permanent equipment item to the player's stats."""
+    if item.effect_stat == "ac":
+        player.ac += item.effect_value
+    elif item.effect_stat == "attack_bonus":
+        player.attack_bonus += item.effect_value
+    elif item.effect_stat == "damage_bonus":
+        player.damage_bonus += item.effect_value
+
+
+def _roll_loot(player: Player, enemy: Enemy) -> None:
+    """Roll each entry in the enemy's loot table and apply drops."""
+    dropped = []
+    for item, chance in enemy.loot_table:
+        if random.randint(1, 100) <= chance:
+            dropped.append(item)
+            if item.uses is not None:               # consumable → goes to inventory
+                player.inventory.append(item)
+            else:                                   # permanent → applied immediately
+                _apply_permanent_item(player, item)
+
+    if dropped:
+        for item in dropped:
+            if item.uses is not None:
+                print(f"  Loot: {item.name} added to inventory  ({item.description})")
+            else:
+                print(f"  Loot: {item.name} equipped!  ({item.description})")
+    else:
+        print("  No loot dropped.")
 
 
 def _apply_level_up(player: Player) -> int:
@@ -209,6 +241,7 @@ def combat_loop(player: Player, enemy: Enemy, narrator) -> str:
         xp_needed = player.xp_to_next_level
         print(f"  +{enemy.xp_reward} XP  (Total: {player.xp}"
               + (f" | {xp_needed} to next level" if xp_needed > 0 else " | MAX LEVEL") + ")")
+        _roll_loot(player, enemy)
         if _check_level_up(player):
             old_level = _apply_level_up(player)
             narrator.narrate_level_up(player, old_level)
