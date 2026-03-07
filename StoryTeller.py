@@ -173,35 +173,78 @@ class Creation_Handler:
 def main():
     from character import character_creation
     from world import generate_zone
+    from narrator import Narrator
+    from combat import combat_loop
 
-    openai_handler = OpenAiHandler()
-    prompt_handler = PromptHandler()
+    openai_handler   = OpenAiHandler()
+    prompt_handler   = PromptHandler()
     creation_handler = Creation_Handler(prompt_handler, openai_handler)
 
     # --- World creation ---
     chosen_setting = creation_handler.generate_n_settings(3, 1)
-    main_story = creation_handler.generate_main_story(chosen_setting)
-    print(f"\nMain Story: {main_story}\n")
+    main_story     = creation_handler.generate_main_story(chosen_setting)
+    print(f"\n{main_story}\n")
 
     # --- Character creation ---
     player = character_creation()
 
-    # --- Zone generation (all 3 zones built upfront) ---
-    print("\nGenerating the world...\n")
-    all_zones = []
-    for zone_number in range(1, 4):
-        rooms = generate_zone(zone_number, player, chosen_setting, creation_handler)
-        all_zones.append(rooms)
-        label = "FINAL BOSS" if zone_number == 3 else f"Zone {zone_number}"
-        print(f"  {label}: {len(rooms)} room(s)")
-        for room in rooms:
-            boss_tag = " [BOSS]" if room.enemy.is_boss else ""
-            print(f"    Room {room.room_id}: {room.enemy.name}{boss_tag}"
-                  f"  HP {room.enemy.hp_display}  AC {room.enemy.ac}"
-                  f"  ATK +{room.enemy.attack_bonus}  DMG {room.enemy.damage_dice}+{room.enemy.damage_bonus}"
-                  f"  XP {room.enemy.xp_reward}")
+    # --- Narrator ---
+    narrator = Narrator(openai_handler, chosen_setting, prompt_handler)
 
-    print("\nWorld ready. Combat loop coming in Phase 3.")
+    # --- Generate all zones upfront (enemy names via LLM, stats via Python) ---
+    print("\nPreparing the world...")
+    all_zones = [
+        generate_zone(z, player, chosen_setting, creation_handler)
+        for z in range(1, 4)
+    ]
+    print("The world is ready. Your adventure begins.\n")
+    input("Press Enter to start...")
+
+    # --- Game loop ---
+    for zone_number, zone_rooms in enumerate(all_zones, start=1):
+        bar = "=" * 50
+        label = "FINAL ZONE" if zone_number == 3 else f"ZONE {zone_number}"
+        print(f"\n{bar}\n  {label}\n{bar}")
+
+        for room in zone_rooms:
+            narrator.describe_room(room, player, zone_number)
+
+            if room.enemy:
+                # Generate image for boss encounters
+                if room.enemy.is_boss:
+                    creation_handler.generate_photo(
+                        room.enemy.name, chosen_setting, "menacing", "photo-realistic"
+                    )
+
+                input("Press Enter to engage...")
+                outcome = combat_loop(player, room.enemy, narrator)
+
+                if outcome == "dead":
+                    print("\n" + "=" * 50)
+                    print("  GAME OVER")
+                    print("=" * 50)
+                    prompt_handler.save_chat_history()
+                    return
+
+                if outcome == "fled":
+                    print("  You escaped — moving on.")
+
+                # Final boss cleared → victory
+                if outcome == "victory" and room.enemy.is_boss and zone_number == 3:
+                    narrator.narrate_boss_defeated(room.enemy, main_story, player)
+                    print("\n" + "=" * 50)
+                    print("  YOU WIN!")
+                    print("=" * 50)
+                    prompt_handler.save_chat_history()
+                    return
+
+            input("\nPress Enter to move on...")
+
+    # Fallback — all zones cleared
+    print("\n" + "=" * 50)
+    print("  YOU WIN!")
+    print("=" * 50)
+    prompt_handler.save_chat_history()
 
 
 if __name__ == "__main__":
