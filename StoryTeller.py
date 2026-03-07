@@ -171,19 +171,37 @@ class Creation_Handler:
 
 
 def main():
+    from character import character_creation
+    from world import generate_zone
+
     openai_handler = OpenAiHandler()
     prompt_handler = PromptHandler()
     creation_handler = Creation_Handler(prompt_handler, openai_handler)
 
+    # --- World creation ---
     chosen_setting = creation_handler.generate_n_settings(3, 1)
-
     main_story = creation_handler.generate_main_story(chosen_setting)
     print(f"\nMain Story: {main_story}\n")
 
-    enemy = creation_handler.generate_enemy(chosen_setting)
-    print(f"\nEnemy: {enemy}\n")
+    # --- Character creation ---
+    player = character_creation()
 
-    creation_handler.generate_photo(motive=enemy, setting=chosen_setting, mood="intense", art_style="photo-realistic")
+    # --- Zone generation (all 3 zones built upfront) ---
+    print("\nGenerating the world...\n")
+    all_zones = []
+    for zone_number in range(1, 4):
+        rooms = generate_zone(zone_number, player, chosen_setting, creation_handler)
+        all_zones.append(rooms)
+        label = "FINAL BOSS" if zone_number == 3 else f"Zone {zone_number}"
+        print(f"  {label}: {len(rooms)} room(s)")
+        for room in rooms:
+            boss_tag = " [BOSS]" if room.enemy.is_boss else ""
+            print(f"    Room {room.room_id}: {room.enemy.name}{boss_tag}"
+                  f"  HP {room.enemy.hp_display}  AC {room.enemy.ac}"
+                  f"  ATK +{room.enemy.attack_bonus}  DMG {room.enemy.damage_dice}+{room.enemy.damage_bonus}"
+                  f"  XP {room.enemy.xp_reward}")
+
+    print("\nWorld ready. Combat loop coming in Phase 3.")
 
 
 if __name__ == "__main__":
