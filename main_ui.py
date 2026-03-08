@@ -62,7 +62,7 @@ STORY_C    = (210, 185, 100)
 PAD    = 10
 SIDE_W = 370
 ACT_H  = 205
-BNR_H  = 38                              # top banner bar height
+BNR_H  = 62                              # top banner bar height
 TEXT_W = W - SIDE_W - PAD * 3
 TEXT_H = H - ACT_H - PAD * 3 - BNR_H   # ~527 px
 
@@ -94,6 +94,66 @@ def draw_bar(surf, rect, cur: int, max_: int, fg: tuple, bg=(28, 24, 44)):
 
 def clamp_color(c, alpha=1.0) -> tuple:
     return tuple(max(0, min(255, int(v * alpha))) for v in c)
+
+
+# ── Session usage tracker ─────────────────────────────────────────────────────
+
+class UsageTracker:
+    """Thread-safe accumulator for API token and image usage."""
+
+    # gpt-4o-mini pricing (USD per token, Nov 2024)
+    _PRICE_IN    = 0.150 / 1_000_000   # $0.150 per 1M input tokens
+    _PRICE_OUT   = 0.600 / 1_000_000   # $0.600 per 1M output tokens
+    # gpt-image-1 low-quality 1024×1024
+    _PRICE_IMG   = 0.011               # $0.011 per image
+    _USD_TO_EUR  = 0.92                # approximate conversion
+
+    def __init__(self):
+        import threading as _thr
+        self._lock      = _thr.Lock()
+        self.tokens_in  = 0
+        self.tokens_out = 0
+        self.images     = 0
+
+    def add_text(self, n_in: int, n_out: int):
+        with self._lock:
+            self.tokens_in  += n_in
+            self.tokens_out += n_out
+
+    def add_image(self):
+        with self._lock:
+            self.images += 1
+
+    @property
+    def text_cost_usd(self) -> float:
+        return self.tokens_in * self._PRICE_IN + self.tokens_out * self._PRICE_OUT
+
+    @property
+    def image_cost_usd(self) -> float:
+        return self.images * self._PRICE_IMG
+
+    @property
+    def total_eur(self) -> float:
+        return (self.text_cost_usd + self.image_cost_usd) * self._USD_TO_EUR
+
+    @property
+    def text_eur(self) -> float:
+        return self.text_cost_usd * self._USD_TO_EUR
+
+    @property
+    def image_eur(self) -> float:
+        return self.image_cost_usd * self._USD_TO_EUR
+
+
+def _fmt_eur(x: float) -> str:
+    if x < 0.0001:
+        return "€0.0000"
+    if x < 0.01:
+        return f"€{x:.4f}"
+    return f"€{x:.3f}"
+
+
+USAGE = UsageTracker()
 
 
 def draw_tooltip(surf: pygame.Surface, text: str, anchor_rect: pygame.Rect, font) -> None:
@@ -968,11 +1028,34 @@ def _game_main():
     from models import Player
     from dice import roll_stat, stat_modifier
 
+    # ── API wrappers that feed USAGE ─────────────────────────────────────────
+    class TrackedOpenAiHandler(OpenAiHandler):
+        def generate_AI_response(self, chat_history, max_tokens=1000, temperature=1.01,
+                                  top_p=1, frequency_penalty=0, presence_penalty=0):
+            response = self.OpenAiClient.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=chat_history,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                top_p=top_p,
+                frequency_penalty=frequency_penalty,
+                presence_penalty=presence_penalty,
+            )
+            if response.usage:
+                USAGE.add_text(response.usage.prompt_tokens,
+                               response.usage.completion_tokens)
+            return response.choices[0].message.content
+
+    class TrackedCreationHandler(Creation_Handler):
+        def generate_photo(self, motive, setting, mood, art_style):
+            super().generate_photo(motive, setting, mood, art_style)
+            USAGE.add_image()
+
     # ── Connect ────────────────────────────────────────────────────────────────
     OUT_Q.put(("input_request", {"mode": "loading", "prompt": "Connecting to OpenAI...", "choices": []}))
-    openai_handler   = OpenAiHandler()
+    openai_handler   = TrackedOpenAiHandler()
     prompt_handler   = PromptHandler()
-    creation_handler = Creation_Handler(prompt_handler, openai_handler)
+    creation_handler = TrackedCreationHandler(prompt_handler, openai_handler)
 
     # ── Setting selection ──────────────────────────────────────────────────────
     OUT_Q.put(("input_request", {"mode": "loading", "prompt": "Conjuring possible worlds...", "choices": []}))
@@ -1092,8 +1175,8 @@ def _game_main():
                             )
                             if imgs:
                                 _ui_show_image(os.path.join(images_dir, imgs[-1]))
-                    except Exception:
-                        pass
+                    except Exception as img_err:
+                        _ui_text(f"  (Portrait generation failed: {img_err})", "status")
 
                 _ui_set_enemy(room.enemy)
                 _ui_input_request("confirm", f"Engage {room.enemy.name}!")
@@ -1264,12 +1347,33 @@ def main():
             c = int(brightness * 80)
             screen.set_at((sx, sy), (c, c, c + 30))
 
-        # Decorative top banner
-        banner_rect = pygame.Rect(0, 0, W, 36)
-        pygame.draw.rect(screen, PANEL_DARK, banner_rect)
-        pygame.draw.line(screen, BORDER, (0, 36), (W, 36), 1)
+        # ── Top banner ────────────────────────────────────────────────────────
+        pygame.draw.rect(screen, PANEL_DARK, pygame.Rect(0, 0, W, BNR_H))
+        pygame.draw.line(screen, BORDER, (0, BNR_H), (W, BNR_H), 1)
+
+        # Title — centred in left 55 % of the banner
         title_s = fonts["title"].render("⚔   P R O J E C T   S T O R Y   ⚔", True, GOLD)
-        screen.blit(title_s, title_s.get_rect(center=(W // 2, 18)))
+        screen.blit(title_s, title_s.get_rect(center=(int(W * 0.3), BNR_H // 2)))
+
+        # Usage stats — right 42 % of the banner, two lines
+        fn_tiny = fonts["tiny"]
+        ux = int(W * 0.585)
+        # Vertical separator
+        pygame.draw.line(screen, BORDER, (ux - 10, 6), (ux - 10, BNR_H - 6), 1)
+
+        tok_line  = (f"Text   {USAGE.tokens_in:,} in  ·  {USAGE.tokens_out:,} out"
+                     f"   {_fmt_eur(USAGE.text_eur)}")
+        img_line  = (f"Images  {USAGE.images}"
+                     f"   {_fmt_eur(USAGE.image_eur)}"
+                     f"     Total  {_fmt_eur(USAGE.total_eur)}")
+
+        lbl_txt   = fonts["small"].render("TOKEN USAGE", True, TEXT_DIM)
+        tok_s     = fn_tiny.render(tok_line,  True, TEXT)
+        img_s     = fn_tiny.render(img_line,  True, TEXT)
+
+        screen.blit(lbl_txt, (ux, 5))
+        screen.blit(tok_s,   (ux, 5  + lbl_txt.get_height() + 3))
+        screen.blit(img_s,   (ux, 5  + lbl_txt.get_height() + 3 + tok_s.get_height() + 3))
 
         text_log.draw(screen)
         action_bar.draw(screen, fonts, spinner)
