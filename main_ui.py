@@ -482,7 +482,7 @@ class StatsPanel:
 
             rank  = "BOSS" if e.is_boss else "ENEMY"
             col   = RED_C if e.is_boss else TEXT_BRT
-            et    = fn_h.render(e.name, True, col)
+            et    = fn_h.render(e.short_name, True, col)
             surf.blit(et, (x, y))
             y += et.get_height() + 2
 
@@ -915,7 +915,7 @@ def _ui_combat_loop(player, enemy, narrator: UIAwareNarrator) -> str:
     narrator.narrate_combat_start(enemy, player)
 
     first, second = _roll_initiative(player, enemy)
-    who_first = "You" if first == "player" else enemy.name
+    who_first = "You" if first == "player" else enemy.short_name
     _ui_text(f"Initiative: {who_first} go{'es' if first == 'enemy' else ''} first!", "status")
 
     first_round = True
@@ -923,7 +923,7 @@ def _ui_combat_loop(player, enemy, narrator: UIAwareNarrator) -> str:
     while player.is_alive and enemy.is_alive:
         _ui_text(
             f"{player.name}: HP {player.current_hp}/{player.max_hp}"
-            f"   |   {enemy.name}: HP {enemy.current_hp}/{enemy.max_hp}",
+            f"   |   {enemy.short_name}: HP {enemy.current_hp}/{enemy.max_hp}",
             "status")
         OUT_Q.put(("player", player))
         OUT_Q.put(("enemy",  enemy))
@@ -956,7 +956,7 @@ def _ui_combat_loop(player, enemy, narrator: UIAwareNarrator) -> str:
                     )
                     result = _resolve_attack(
                         player.name, player.attack_bonus, player.damage_dice, player.damage_bonus,
-                        enemy.name, enemy.ac, enemy,
+                        enemy.short_name, enemy.ac, enemy,
                         extra_damage_dice=extra,
                     )
                     narrator.narrate_attack(result)
@@ -989,7 +989,7 @@ def _ui_combat_loop(player, enemy, narrator: UIAwareNarrator) -> str:
 
             else:  # enemy turn
                 result = _resolve_attack(
-                    enemy.name, enemy.attack_bonus, enemy.damage_dice, enemy.damage_bonus,
+                    enemy.short_name, enemy.attack_bonus, enemy.damage_dice, enemy.damage_bonus,
                     player.name, player.ac, player,
                 )
                 narrator.narrate_attack(result)
@@ -1186,7 +1186,7 @@ def _game_main():
                         _ui_text(f"  (Portrait generation failed: {img_err})", "status")
 
                 _ui_set_enemy(room.enemy)
-                _ui_input_request("confirm", f"Engage {room.enemy.name}!")
+                _ui_input_request("confirm", f"Engage {room.enemy.short_name}!")
 
                 outcome = _ui_combat_loop(player, room.enemy, narrator)
                 OUT_Q.put(("enemy", None))

@@ -59,7 +59,7 @@ def build_loot_table(effective_level: int, is_boss: bool) -> list:
 # Enemy stat blocks
 # ------------------------------------------------------------------
 
-def build_enemy_stat_block(name: str, effective_level: int, is_boss: bool = False) -> Enemy:
+def build_enemy_stat_block(name: str, short_name: str, effective_level: int, is_boss: bool = False) -> Enemy:
     """
     Create a fully scaled Enemy from a name and effective level.
     All numbers are decided here by Python — the LLM only provides the name.
@@ -81,6 +81,7 @@ def build_enemy_stat_block(name: str, effective_level: int, is_boss: bool = Fals
 
     return Enemy(
         name=name,
+        short_name=short_name,
         description="",
         level=effective_level,
         max_hp=max_hp,
@@ -110,14 +111,16 @@ def generate_zone(zone: int, player: Player, setting: str, creation_handler) -> 
     # Normal rooms
     normal_count = ZONE_NORMAL_ROOMS[zone]
     for i in range(normal_count):
-        enemy_name = creation_handler.generate_enemy(setting)
-        enemy = build_enemy_stat_block(enemy_name, eff_level, is_boss=False)
+        enemy_name       = creation_handler.generate_enemy(setting)
+        enemy_short_name = creation_handler.generate_enemy_short_name(enemy_name)
+        enemy = build_enemy_stat_block(enemy_name, enemy_short_name, eff_level, is_boss=False)
         rooms.append(Room(room_id=room_id_base + i, zone=zone, enemy=enemy))
 
     # Boss / mini-boss room (every zone has one)
-    boss_name = creation_handler.generate_enemy(setting)
+    boss_name       = creation_handler.generate_enemy(setting)
+    boss_short_name = creation_handler.generate_enemy_short_name(boss_name)
     is_final = (zone == 3)
-    boss = build_enemy_stat_block(boss_name, eff_level, is_boss=True)
+    boss = build_enemy_stat_block(boss_name, boss_short_name, eff_level, is_boss=True)
     boss.is_boss = True     # already set, but explicit for clarity on final boss
     rooms.append(Room(room_id=room_id_base + normal_count, zone=zone, enemy=boss))
 

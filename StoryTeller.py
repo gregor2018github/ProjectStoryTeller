@@ -35,6 +35,7 @@ class PromptHandler:
     def __init__(self):
         self.preprompt_invent_setting = PromptHandler.get_preprompt("preprompt_invent_setting.txt")
         self.preprompt_invent_enemy = PromptHandler.get_preprompt("preprompt_invent_enemy.txt")
+        self.preprompt_shorten_enemy_name = PromptHandler.get_preprompt("preprompt_shorten_enemy_name.txt")
         self.preprompt_build_main_story = PromptHandler.get_preprompt("preprompt_build_main_story.txt")
 
         self.chat_history = [
@@ -139,6 +140,13 @@ class Creation_Handler:
         self.prompt_handler.chat_history[-1]["content"] += f' "{setting}".'
         return self.openai_handler.generate_AI_response(
             self.prompt_handler.chat_history, max_tokens=15, temperature=1.6
+        )
+
+    def generate_enemy_short_name(self, long_name: str) -> str:
+        preprompt = self.prompt_handler.preprompt_shorten_enemy_name.replace("[[ENEMY_NAME]]", long_name)
+        self.prompt_handler.reset_chat_history(preprompt)
+        return self.openai_handler.generate_AI_response(
+            self.prompt_handler.chat_history, max_tokens=10, temperature=0.5
         )
 
     def generate_photo(self, motive, setting, mood, art_style):

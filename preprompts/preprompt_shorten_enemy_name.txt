@@ -1,0 +1,5 @@
+You create a text based computer game. A game enemy has the following descriptive name:
+
+[[ENEMY_NAME]]
+
+Give this enemy a short display name of 1-4 words maximum. It will be shown in the game UI on buttons and stat panels. Only answer with the short name. Do not explain.

@@ -85,7 +85,8 @@ class Player:
 
 @dataclass
 class Enemy:
-    name: str
+    name: str          # long descriptive name — used for image generation and narration
+    short_name: str    # short display name — used in UI buttons and stat panels
     description: str
     level: int
     max_hp: int
