@@ -681,6 +681,13 @@ class ActionBar:
 
         elif self.mode == "confirm":
             if self._confirm_btn:
+                # Resize button width to fit text, with padding
+                text_w = fn.size(self._confirm_btn.label)[0]
+                new_w  = max(240, text_w + 48)
+                bh     = self._confirm_btn.rect.height
+                bx     = self.rect.x + (self.rect.width - new_w) // 2
+                by     = self._confirm_btn.rect.y
+                self._confirm_btn.rect = pygame.Rect(bx, by, new_w, bh)
                 self._confirm_btn.draw(surf, fn)
 
 
