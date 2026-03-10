@@ -25,7 +25,8 @@ sys.path.insert(0, ROOT)
 # ── Inter-thread queues ───────────────────────────────────────────────────────
 OUT_Q: "queue.Queue[tuple]" = queue.Queue()   # game → UI
 IN_Q:  "queue.Queue[str]"   = queue.Queue()   # UI  → game
-GAME_RUNNING = True   # set to False on window close so game thread can exit
+GAME_RUNNING    = True   # set to False on window close so game thread can exit
+IMAGES_ENABLED  = True   # toggled by the banner button; read by the game thread
 
 # ── Window ────────────────────────────────────────────────────────────────────
 W, H = 1280, 800
@@ -1055,8 +1056,9 @@ def _game_main():
 
     class TrackedCreationHandler(Creation_Handler):
         def generate_photo(self, motive, setting, mood, art_style):
-            super().generate_photo(motive, setting, mood, art_style)
+            path = super().generate_photo(motive, setting, mood, art_style)
             USAGE.add_image()
+            return path
 
     # ── Connect ────────────────────────────────────────────────────────────────
     OUT_Q.put(("input_request", {"mode": "loading", "prompt": "Connecting to OpenAI...", "choices": []}))
@@ -1166,22 +1168,17 @@ def _game_main():
             narrator.describe_room(room, player, zone_number)
 
             if room.enemy:
-                # Generate image for bosses
-                if room.enemy.is_boss:
-                    OUT_Q.put(("input_request", {"mode": "loading", "prompt": "Generating boss portrait…", "choices": []}))
+                # Generate portrait for every enemy when images are enabled
+                if IMAGES_ENABLED:
+                    mood  = "menacing and epic" if room.enemy.is_boss else "threatening"
+                    label = "Generating boss portrait…" if room.enemy.is_boss else "Generating portrait…"
+                    OUT_Q.put(("input_request", {"mode": "loading", "prompt": label, "choices": []}))
                     try:
-                        creation_handler.generate_photo(
-                            room.enemy.name, chosen_setting, "menacing", "photo-realistic"
+                        img_path = creation_handler.generate_photo(
+                            room.enemy.name, chosen_setting, mood, "photo-realistic"
                         )
-                        images_dir = os.path.join(ROOT, "images")
-                        if os.path.exists(images_dir):
-                            imgs = sorted(
-                                [f for f in os.listdir(images_dir)
-                                 if f.lower().endswith((".jpg", ".png", ".jpeg"))],
-                                key=lambda f: os.path.getmtime(os.path.join(images_dir, f))
-                            )
-                            if imgs:
-                                _ui_show_image(os.path.join(images_dir, imgs[-1]))
+                        if img_path:
+                            _ui_show_image(img_path)
                     except Exception as img_err:
                         _ui_text(f"  (Portrait generation failed: {img_err})", "status")
 
@@ -1220,7 +1217,7 @@ def _game_main():
 # ══════════════════════════════════════════════════════════════════════════════
 
 def main():
-    global GAME_RUNNING
+    global GAME_RUNNING, IMAGES_ENABLED
 
     pygame.init()
     screen = pygame.display.set_mode((W, H))
@@ -1241,6 +1238,16 @@ def main():
     action_bar = ActionBar(R_ACT)
     spinner    = Spinner()
     spinner.active = True
+
+    # Images toggle button — lives in the top banner
+    _img_btn_w, _img_btn_h = 130, 30
+    _img_btn_x = int(W * 0.585) - _img_btn_w - 24   # just left of the usage separator
+    _img_btn_y = (BNR_H - _img_btn_h) // 2
+    img_toggle_btn = Button(
+        (_img_btn_x, _img_btn_y, _img_btn_w, _img_btn_h),
+        "Images: ON",
+        color=BTN,
+    )
 
     # Decorative star field
     stars = [(random.randint(0, W), random.randint(0, H),
@@ -1335,6 +1342,11 @@ def main():
             elif event.type == MOUSEWHEEL:
                 text_log.scroll_by(-event.y * 28)
 
+            elif img_toggle_btn.clicked(event):
+                IMAGES_ENABLED = not IMAGES_ENABLED
+                img_toggle_btn.label = "Images: ON" if IMAGES_ENABLED else "Images: OFF"
+                img_toggle_btn._col  = BTN if IMAGES_ENABLED else BTN_PRE
+
             if waiting:
                 result = action_bar.handle_event(event, fonts)
                 if result is not None:
@@ -1381,6 +1393,9 @@ def main():
         screen.blit(lbl_txt, (ux, 5))
         screen.blit(tok_s,   (ux, 5  + lbl_txt.get_height() + 3))
         screen.blit(img_s,   (ux, 5  + lbl_txt.get_height() + 3 + tok_s.get_height() + 3))
+
+        img_toggle_btn.update(mouse_pos, mouse_down)
+        img_toggle_btn.draw(screen, fonts["small"])
 
         text_log.draw(screen)
         action_bar.draw(screen, fonts, spinner)

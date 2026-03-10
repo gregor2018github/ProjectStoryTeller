@@ -177,9 +177,10 @@ class Creation_Handler:
             with open(file_name, "wb") as file:
                 file.write(base64.b64decode(image_b64))
             print(f"  Image saved: {file_name}")
+            return file_name
 
-        image_b64 = generate_image(picture_prompt)
-        save_image(image_b64)
+        image_b64  = generate_image(picture_prompt)
+        return save_image(image_b64)
 
 
 def _save_logs(prompt_handler, narrator):
